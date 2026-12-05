@@ -1,0 +1,35 @@
+{
+  "id": "news_08",
+  "date": "2026-12-04",
+  "kicker": "NEWBORN LUNGS",
+  "headline": "A lung ultrasound in the first 2 hours helps spot preemies who need more surfactant",
+  "deck": "Researchers in Naples scored newborn lungs with ultrasound soon after birth and compared it with who needed a second dose.",
+  "source": "Pediatric Research",
+  "url": "https://www.nature.com/articles/s41390-026-05689-8",
+  "story": [
+    "The team scanned 225 babies born before 34 weeks with respiratory distress syndrome, within 2 hours of birth. The doctors treating them did not see the scores.",
+    "A higher lung ultrasound score predicted which babies needed more than one dose of surfactant, and was linked with the risk of BPD or death."
+  ],
+  "facts": [
+    {
+      "emoji": "🫁",
+      "title": "The score that mattered",
+      "text": "A lung ultrasound score of 12 or more was the best cut-off for needing another surfactant dose (AUC 0.81)."
+    },
+    {
+      "emoji": "👶",
+      "title": "On every kind of support",
+      "text": "It worked for babies on CPAP, non-invasive ventilation and mechanical ventilation (158, 24 and 43 babies)."
+    },
+    {
+      "emoji": "📈",
+      "title": "Looking further ahead",
+      "text": "The early score, together with needing a second dose, helped estimate the risk of BPD or death. The authors say this may help when talking with parents."
+    },
+    {
+      "emoji": "🔎",
+      "title": "Keep in mind",
+      "text": "One NICU in Italy, and a second look at data collected earlier. The study was funded by a grant from a surfactant maker."
+    }
+  ]
+}
