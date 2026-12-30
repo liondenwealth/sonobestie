@@ -18,7 +18,7 @@ ONLY = [x.strip().lower() for x in os.environ.get('CRAWL_ONLY', '').split(',') i
 # A title must look like a sonography / echo / vascular-ultrasound job ...
 INCLUDE = re.compile(r'sonograph|ultrasound|echocardiograph|\becho\b.{0,12}\btech|vascular\s+(tech|sonograph|lab)|\brdms\b|\brdcs\b|\brvt\b|\bsono\b', re.I)
 # ... and not a physics / management / unrelated role
-EXCLUDE = re.compile(r'physicist|physics|\bmanager\b|\bdirector\b|\bnurse\b|\bRN\b|physician|radiologist|\bMD\b|\bfellow\b|\bintern\b|veterinar', re.I)
+EXCLUDE = re.compile(r'physicist|physics|\bmanager\b|\bdirector\b|\bnurse\b|\bRN\b|physician|cardiologist|radiologist|\bMD\b|\bfellow\b|\bintern\b|veterinar', re.I)
 URL_HINT = re.compile(r'sonograph|ultrasound|echocardiograph|sonog|vascular-tech|cardiac-sono|\brdms\b|\brvt\b|\brdcs\b', re.I)
 
 STATES = {'alabama':'AL','alaska':'AK','arizona':'AZ','arkansas':'AR','california':'CA','colorado':'CO','connecticut':'CT','delaware':'DE','florida':'FL','georgia':'GA','hawaii':'HI','idaho':'ID','illinois':'IL','indiana':'IN','iowa':'IA','kansas':'KS','kentucky':'KY','louisiana':'LA','maine':'ME','maryland':'MD','massachusetts':'MA','michigan':'MI','minnesota':'MN','mississippi':'MS','missouri':'MO','montana':'MT','nebraska':'NE','nevada':'NV','new hampshire':'NH','new jersey':'NJ','new mexico':'NM','new york':'NY','north carolina':'NC','north dakota':'ND','ohio':'OH','oklahoma':'OK','oregon':'OR','pennsylvania':'PA','rhode island':'RI','south carolina':'SC','south dakota':'SD','tennessee':'TN','texas':'TX','utah':'UT','vermont':'VT','virginia':'VA','washington':'WA','west virginia':'WV','wisconsin':'WI','wyoming':'WY','district of columbia':'DC'}
@@ -213,6 +213,24 @@ def shift_from(title, html, text):
     if m:
         return SHIFT_WORD[m.group(2).lower()]
     return None
+
+
+# Only the employer's own words to sonographers count. A bare "new grad" does not: many career sites carry a
+# "New Grad Nursing" menu link, or a bonus rule about new-graduate nurses, on every page.
+NEW_GRAD = re.compile(r"new[ -]?grad(?:uate)?s?(?: and [\w -]{3,40}?)? (?:are |is )?(?:welcome|encouraged|accepted|considered)"
+                      r"|(?:we (?:love|welcome)|open to|will (?:consider|train)|accepting|considering) new[ -]?grad(?:uate)?s?"
+                      r"|(?:designed|ideal|perfect|great) for (?:recent|new)[ -]grad(?:uate)?s?"
+                      r"|recent graduates [\w ,-]{0,50}?(?:welcome|encouraged)"
+                      r"|new graduates (?:require|need|must|of an accredited)"
+                      r"|\bNEWGRADIMAGING\b", re.I)
+NOT_SONO = re.compile(r'\b(?:RN|nurs\w*|resident|residency)\b', re.I)
+
+
+def new_grad(title, text):
+    """True only when the posting itself says new graduates are wanted or accepted for this job."""
+    if re.search(r'\b(?:lead|senior|supervisor|III|IV)\b', title, re.I):
+        return False
+    return any(not NOT_SONO.search(text[m.start():m.end() + 40]) for m in NEW_GRAD.finditer(text))
 
 
 STOPW = r'(?:Status|Category|Apply|Schedule|Work|Mass|Job|Employees|Shift|Department|About|Requisition|Bargaining|Skip|Full|Part|Per|Hours|Pay|Posted|Employment|Remote|Travel)\b'
@@ -416,7 +434,7 @@ def fill_places(jobs):
                     if g[2] is not None:
                         j['lat'], j['lon'] = g[2], g[3]
         if j['state'] and j['lat'] is None and j['city']:
-            g = geocode(f"{j['city']}, {j['state']}", {j['state']})
+            g = geocode(j['city'], [j['state']])  # the bare city: "City, ST" is not seen as a plain city name and gets no coordinates
             if g:
                 j['lat'], j['lon'] = g[2], g[3]
     for j in jobs:  # never show a street, clinic name or building as a city
@@ -465,7 +483,7 @@ def crawl_employer(e):
             'shift': shift_from(title, html, text), 'facility': (fac := facility_from(html, text, WD_LOC.get(u, ''))), 'site': site_kind(fac, title),
             'posted': (jp.get('datePosted') or '')[:10], 'expires': (jp.get('validThrough') or '')[:10] or None,
             'type': kind(jp.get('employmentType')), 'city': city, 'state': st, 'lat': lat, 'lon': lon, 'url': u,
-            'raw': WD_LOC.get(u) or raw_locality(jp),
+            'raw': WD_LOC.get(u) or raw_locality(jp), 'newGrad': new_grad(title, text),
         })
     return jobs
 
