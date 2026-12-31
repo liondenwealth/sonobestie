@@ -233,6 +233,34 @@ def new_grad(title, text):
     return any(not NOT_SONO.search(text[m.start():m.end() + 40]) for m in NEW_GRAD.finditer(text))
 
 
+# "No experience listed": the requirements never ask for past work experience. When in doubt, False.
+NOT_ENTRY = re.compile(r'\b(?:lead|senior|sr|supervisor|coordinator|chief|specialist|specialty|perinat\w*|mfm|fetal|educator|instructor|assistant|aide|student|III|IV)\b', re.I)
+# lines on every page of a site that mention experience but ask for none
+BOILER = re.compile(r"candidate.?s years of relevant work experience|up to five years of experience|(?:patient|customer|employee|candidate|guest|member|care|user|web(?:site)?|browsing|service|consumer|positive|exceptional|excellent|digital)[ -]experiences?\b"
+                    r"|(?:based (?:up)?on|depend\w* (?:up)?on|factors|commensurate with|determined by|taking into account|account for|reflects?)[^.\d]{0,220}?\bexperience\b", re.I)
+NO_EXP = re.compile(r"\bexperience:? (?:N/A|none|not required)\b|\bno (?:prior |previous )?(?:work )?experience (?:is )?(?:required|necessary|needed)\b", re.I)
+SCHOOL = re.compile(r"accredited|graduat\w+ (?:of|from)|(?:sonography|ultrasound)[\w /-]{0,30}(?:program|school)|registry[- ]eligible", re.I)
+
+
+def no_experience(title, text):
+    """True only when the requirements are on the page and none of them asks for past experience."""
+    if NOT_ENTRY.search(title):
+        return False
+    if NO_EXP.search(text) and not re.search(r'\b(?:\d+|one|two|three|four|five)\b[^.]{0,25}\b(?:years?|months?|yrs?)\b[^.]{0,40}\bexperience', BOILER.sub(' ', text), re.I):
+        return True
+    rest = BOILER.sub(' ', text)
+    return bool(SCHOOL.search(text)) and not re.search(r'\bexperienced?\b', rest, re.I)
+
+
+# PRN goes by many names: per diem, casual, on call, as needed. The title, or the posting's own schedule line, has to say it.
+PRN_TITLE = re.compile(r"\bprn\b|\bper[ -]?diem\b|\bcasual\b|\bon[ -]call\b|\bas[ -]needed\b", re.I)
+PRN_LINE = re.compile(r"\bschedule\s*:\s*(?:prn|per[ -]?diem|casual)\b|\bScheduleField-Per-Diem\b|\bemployment type\s*:?\s*(?:prn|per[ -]?diem|(?:seasonal/)?casual)\b", re.I)
+
+
+def is_prn(title, text):
+    return bool(PRN_TITLE.search(title) or PRN_LINE.search(text))
+
+
 STOPW = r'(?:Status|Category|Apply|Schedule|Work|Mass|Job|Employees|Shift|Department|About|Requisition|Bargaining|Skip|Full|Part|Per|Hours|Pay|Posted|Employment|Remote|Travel)\b'
 OTHER_SITE = re.compile(r'clinic|imaging|outpatient|medical offices?|\boffices?\b|physicians|urgent care|medical group|ambulatory|women.?s (health|center)|(cancer|breast|surgery|diagnostic|heart|vascular|care) center|medical plaza|medical (pavilion|building)|\bmob\b|health center|\bmg\b|radiology associates|lab\b', re.I)
 HOSPITAL = re.compile(r'hospital|medical center|\bmc\b|health system|regional medical|heart institute|children.?s|medical campus|\bumc\b', re.I)
@@ -482,8 +510,8 @@ def crawl_employer(e):
             'payMin': pay[0] if pay else None, 'payMax': pay[1] if pay else None, 'payUnit': pay[2] if pay else None,
             'shift': shift_from(title, html, text), 'facility': (fac := facility_from(html, text, WD_LOC.get(u, ''))), 'site': site_kind(fac, title),
             'posted': (jp.get('datePosted') or '')[:10], 'expires': (jp.get('validThrough') or '')[:10] or None,
-            'type': kind(jp.get('employmentType')), 'city': city, 'state': st, 'lat': lat, 'lon': lon, 'url': u,
-            'raw': WD_LOC.get(u) or raw_locality(jp), 'newGrad': new_grad(title, text),
+            'type': 'per_diem' if is_prn(title, text) else kind(jp.get('employmentType')), 'city': city, 'state': st, 'lat': lat, 'lon': lon, 'url': u,
+            'raw': WD_LOC.get(u) or raw_locality(jp), 'newGrad': new_grad(title, text), 'noExp': no_experience(title, text),
         })
     return jobs
 
